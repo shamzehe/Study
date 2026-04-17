@@ -1,0 +1,984 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Persian-likeness Rating Task</title>
+
+  <style>
+    :root{
+      --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial;
+      --fs: 15px;
+      --lh: 1.35;
+      --text: #111;
+      --muted: #555;
+      --border: #d6d6d6;
+      --radius: 8px;
+      --error: #b00020;
+    }
+
+    html, body {
+      font-family: var(--font) !important;
+      font-size: var(--fs) !important;
+      line-height: var(--lh) !important;
+      color: var(--text) !important;
+      background: #fff;
+    }
+
+    body *:not(svg):not(path) {
+      font-family: var(--font) !important;
+    }
+
+    body, p, span, div, label, legend,
+    table, thead, tbody, tfoot, tr, th, td,
+    ul, ol, li,
+    h1, h2, h3, h4, h5, h6,
+    small, strong, em, b,
+    button, input, select, textarea {
+      font-size: var(--fs) !important;
+      line-height: var(--lh) !important;
+      color: var(--text) !important;
+    }
+
+    h1, h2, h3, h4, h5, h6 {
+      font-weight: 600 !important;
+      margin: 0 0 10px 0 !important;
+    }
+
+    .jspsych-content {
+      max-width: 980px !important;
+      width: calc(100% - 48px) !important;
+      margin: 32px auto !important;
+      padding: 0 12px 24px 12px !important;
+      box-sizing: border-box !important;
+    }
+
+
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      border: 1px solid var(--border) !important;
+      border-radius: var(--radius) !important;
+      padding: 10px 12px !important;
+      box-sizing: border-box !important;
+      background: #fff !important;
+    }
+
+    table { border-collapse: collapse !important; }
+    th, td { padding: 10px 12px !important; }
+
+    input[type="radio"], input[type="checkbox"] {
+      transform: translateY(1px);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 999px;
+      background: #d6d6d6;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: transparent;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -5px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2f6fed;
+      border: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: transparent;
+      border: none;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #2f6fed;
+      border: none;
+      cursor: pointer;
+    }
+
+    .error-box {
+      color: var(--error);
+      margin-top: 12px;
+      display: none;
+      font-size: 14px;
+      padding: 10px;
+      border: 1px solid rgba(176,0,32,.25);
+      background: rgba(176,0,32,.04);
+      border-radius: 8px;
+    }
+
+    .page-card {
+      max-width: 920px;
+      margin: 24px auto;
+      padding: 28px 34px;
+      text-align: left;
+      line-height: 1.65;
+      box-sizing: border-box;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      background: #fff;
+    }
+
+  </style>
+
+  <script src="https://unpkg.com/jspsych@8.2.3"></script>
+  <link href="https://unpkg.com/jspsych@8.2.3/css/jspsych.css" rel="stylesheet" />
+
+  <script src="https://unpkg.com/@jspsych/plugin-instructions@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-audio-slider-response@2.1.1"></script>
+</head>
+<body></body>
+
+<script>
+  function downloadTextFile(filename, text) {
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadBlobFile(filename, blob) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  let participantName = "participant";
+  let verbalFluencyBlob = null;
+  let verbalFluencyMimeType = "audio/webm";
+  let verbalFluencyDurationSec = 0;
+  const VERBAL_FLUENCY_DURATION_SEC = 60 * 60;
+
+  const jsPsych = initJsPsych({
+    use_webaudio: false,
+    on_finish: () => {
+      const rating = jsPsych.data.get().filter({ task: "rating" });
+
+      const header = [
+        "name",
+        "phase",
+        "trial_id",
+        "audio_file",
+        "response",
+        "rt"
+      ].join("\t");
+
+      const rows = rating.values().map((d) => [
+        participantName,
+        d.phase,
+        d.trial_id,
+        d.audio_file,
+        d.response,
+        d.rt
+      ].join("\t"));
+
+      const textOut = [header, ...rows].join("\n");
+
+      const safeName = (participantName || "participant")
+        .trim()
+        .replace(/[\\/:*?"<>|]+/g, "_")
+        .replace(/\s+/g, "_");
+
+      downloadTextFile(`${safeName}.txt`, textOut);
+
+      if (verbalFluencyBlob) {
+        const ext = verbalFluencyMimeType.includes("ogg") ? "ogg" : (verbalFluencyMimeType.includes("mp4") ? "mp4" : "webm");
+        downloadBlobFile(`${safeName}_verbal_fluency.${ext}`, verbalFluencyBlob);
+      }
+
+      jsPsych.data.displayData();
+    }
+  });
+
+  const timeline = [];
+
+  function getValue(id) {
+    return (document.getElementById(id)?.value ?? "").toString().trim();
+  }
+
+  function getCheckedValue(name) {
+    return (document.querySelector(`input[name="${name}"]:checked`)?.value || "").trim();
+  }
+
+  function styleFilledSlider(slider) {
+    if (!slider) return;
+    const min = Number(slider.min || 0);
+    const max = Number(slider.max || 100);
+    const val = Number(slider.value || 0);
+    const pct = ((val - min) / (max - min)) * 100;
+    slider.style.background = `linear-gradient(to right, #2f6fed 0%, #2f6fed ${pct}%, #d6d6d6 ${pct}%, #d6d6d6 100%)`;
+  }
+
+  function bindFilledSlider(slider) {
+    if (!slider || slider.dataset.filledBound === "1") return;
+    slider.dataset.filledBound = "1";
+    styleFilledSlider(slider);
+    slider.addEventListener("input", () => styleFilledSlider(slider));
+  }
+
+  function bindAllFilledSliders(root = document) {
+    root.querySelectorAll('input[type="range"]').forEach(bindFilledSlider);
+  }
+
+  function updateCountdownDisplay(secondsLeft) {
+    const el = document.getElementById("vf_countdown");
+    if (!el) return;
+    const total = Math.max(0, Math.floor(secondsLeft));
+    const minutes = Math.floor(total / 60);
+    const seconds = total % 60;
+    const mm = String(minutes).padStart(2, "0");
+    const ss = String(seconds).padStart(2, "0");
+    el.textContent = `${mm}:${ss} remaining`;
+  }
+
+  async function setupVerbalFluencyRecorder() {
+    const recordBtn = document.getElementById("vf_record_btn");
+    const statusEl = document.getElementById("vf_status");
+    const errEl = document.getElementById("vf_error");
+    const audioEl = document.getElementById("vf_playback");
+
+    if (!recordBtn || recordBtn.dataset.bound === "1") return;
+    recordBtn.dataset.bound = "1";
+    recordBtn.type = "button";
+
+    let mediaRecorder = null;
+    let mediaStream = null;
+    let chunks = [];
+    let countdownTimer = null;
+    let stopTimer = null;
+    let recording = false;
+    let startedAt = null;
+
+    const setStatus = (msg) => {
+      if (statusEl) statusEl.textContent = msg || "";
+    };
+
+    const showError = (msg) => {
+      if (errEl) {
+        errEl.textContent = msg;
+        errEl.style.display = "block";
+      }
+    };
+
+    const cleanupTimers = () => {
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      if (stopTimer) {
+        clearTimeout(stopTimer);
+        stopTimer = null;
+      }
+    };
+
+    const stopTracks = () => {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(track => track.stop());
+        mediaStream = null;
+      }
+    };
+
+    const finishRecording = () => {
+      cleanupTimers();
+      if (mediaRecorder && recording && mediaRecorder.state !== "inactive") {
+        mediaRecorder.stop();
+      }
+    };
+
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      recordBtn.disabled = true;
+      setStatus("");
+      showError("Microphone recording requires opening this experiment through localhost or https. If you are opening the HTML file directly, please run it with VS Code Live Server and try again.");
+      return;
+    }
+
+    if (!window.MediaRecorder) {
+      recordBtn.disabled = true;
+      showError("This browser does not support in-browser audio recording. Please use a recent version of Chrome or Edge.");
+      return;
+    }
+
+    recordBtn.addEventListener("click", async () => {
+      if (recording) {
+        finishRecording();
+        return;
+      }
+
+      if (errEl) errEl.style.display = "none";
+      chunks = [];
+      verbalFluencyBlob = null;
+      updateCountdownDisplay(VERBAL_FLUENCY_DURATION_SEC);
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+        let options = {};
+        if (MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) {
+          options.mimeType = "audio/webm;codecs=opus";
+        } else if (MediaRecorder.isTypeSupported("audio/webm")) {
+          options.mimeType = "audio/webm";
+        } else if (MediaRecorder.isTypeSupported("audio/ogg;codecs=opus")) {
+          options.mimeType = "audio/ogg;codecs=opus";
+        }
+
+        mediaRecorder = new MediaRecorder(mediaStream, options);
+        verbalFluencyMimeType = mediaRecorder.mimeType || "audio/webm";
+
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data && event.data.size > 0) chunks.push(event.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          recording = false;
+          recordBtn.textContent = "Record again";
+          cleanupTimers();
+          stopTracks();
+
+          if (chunks.length > 0) {
+            const blob = new Blob(chunks, { type: verbalFluencyMimeType });
+            verbalFluencyBlob = blob;
+            verbalFluencyDurationSec = startedAt ? Math.min(VERBAL_FLUENCY_DURATION_SEC, Math.round((Date.now() - startedAt) / 1000)) : VERBAL_FLUENCY_DURATION_SEC;
+
+            if (audioEl) {
+              audioEl.src = URL.createObjectURL(blob);
+              audioEl.style.display = "block";
+            }
+            setStatus("Recording complete.");
+          } else {
+            setStatus("No audio was captured.");
+            showError("Recording started, but no audio data was saved. Please try again and make sure microphone permission is allowed.");
+          }
+
+          updateCountdownDisplay(0);
+        };
+
+        mediaRecorder.start(250);
+        recording = true;
+        startedAt = Date.now();
+        recordBtn.textContent = "Stop recording";
+        setStatus("Recording...");
+
+        let remaining = VERBAL_FLUENCY_DURATION_SEC;
+        updateCountdownDisplay(remaining);
+        countdownTimer = setInterval(() => {
+          remaining -= 1;
+          updateCountdownDisplay(remaining);
+          if (remaining <= 0) cleanupTimers();
+        }, 1000);
+
+        stopTimer = setTimeout(() => {
+          finishRecording();
+        }, VERBAL_FLUENCY_DURATION_SEC * 1000);
+      } catch (err) {
+        console.error(err);
+        recording = false;
+        cleanupTimers();
+        stopTracks();
+        setStatus("Microphone access failed.");
+        showError("Microphone access was blocked or unavailable. Please allow microphone access and try again.");
+      }
+    });
+  }
+
+  // Study introduction page
+  timeline.push({
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div style="max-width:820px; margin:32px auto; padding:40px 36px; text-align:center; box-sizing:border-box; border:1px solid #ddd; border-radius:12px; background:#fff;">
+        <h1 style="margin-bottom:16px; font-size:32px !important;">Persian Phonology Study</h1>
+        <p style="max-width:680px; margin:0 auto 14px auto; line-height:1.7;">
+          Welcome, and thank you for your interest in participating in this study.
+        </p>
+        <p style="max-width:680px; margin:0 auto; line-height:1.7;">
+          In this experiment, you will complete a consent form, provide some background information,
+          and perform listening and speaking tasks related to Persian phonology.
+        </p>
+      </div>
+    `,
+    choices: ["Continue"]
+  });
+
+  // Consent page
+  timeline.push({
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div style="max-width:920px; margin:24px auto; padding:28px 34px; text-align:left; line-height:1.65; box-sizing:border-box; border:1px solid #ddd; border-radius:12px; background:#fff;">
+        <h2 style="text-align:center; margin-bottom:18px;">
+          UNIVERSITY OF CALIFORNIA, IRVINE<br>
+          CONSENT TO PARTICIPATE IN EXPERIMENTAL RESEARCH – SHORT FORM
+        </h2>
+
+        <p style="margin: 0 0 16px 0;"><b>Study Title:</b> Perception of Consonant Clusters in Persian</p>
+
+        <p style="margin: 0 0 16px 0;"><b>Name of Principal Investigator, Department, and Contact Information:</b><br>
+          Samira Hamzehei, PhD Student<br>
+          Connor Mayer, Assistant Professor<br>
+          Gregory Scontras, Associate Professor<br>
+          Department of Language Science<br>
+          University of California, Irvine<br>
+          shamzehe@uci.edu<br>
+          cjmayer@uci.edu<br>
+          g.scontras@uci.edu
+        </p>
+
+        <p style="margin: 0 0 14px 0;">
+          You are being asked to participate in a research study. Before you agree to participate,
+          the researcher must explain to you the following:
+        </p>
+
+        <ul style="margin: 8px 0 14px 24px; padding:0;">
+          <li>The purpose, procedures, and duration of the study.</li>
+          <li>Any procedures that are experimental.</li>
+          <li>Any reasonably foreseeable risks, discomforts, or benefits associated with participation.</li>
+          <li>How your confidentiality will be protected.</li>
+        </ul>
+
+        <p style="margin: 14px 0 10px 0;">If applicable, the researcher must also explain:</p>
+        <ul style="margin: 8px 0 14px 24px; padding:0;">
+          <li>Any available compensation.</li>
+          <li>The possibility of unforeseen risks.</li>
+          <li>The circumstances under which the researcher may terminate your participation.</li>
+          <li>Any additional costs that may result from participation.</li>
+          <li>What will happen if you decide to stop participating.</li>
+          <li>You will be informed of new findings that may affect your willingness to participate.</li>
+          <li>The approximate number of people who will take part in the study.</li>
+        </ul>
+
+        <p style="margin: 14px 0;">
+          If you agree to participate, you will receive a signed copy of this document and a copy of
+          the full English informed consent document.
+        </p>
+
+        <p style="margin: 14px 0;">
+          You may contact Samira Hamzehei at shamzehe@uci.edu at any time if you have questions about
+          this research study. You may also contact the UCI Institutional Review Board (IRB) at
+          949-824-8170 or by email at IRB@research.uci.edu if you have questions about your rights as
+          a research participant.
+        </p>
+
+        <p style="margin: 14px 0;">
+          Your participation in this study is voluntary. You will not be penalized or lose any benefits
+          to which you are otherwise entitled if you choose not to participate or if you decide to
+          withdraw from the study at any time.
+        </p>
+
+        <p style="margin: 14px 0;">
+          By continuing, you acknowledge that the research study, including the information above, has
+          been explained to you in a language you understand, that you have had the opportunity to ask
+          questions, and that you voluntarily agree to participate.
+        </p>
+
+        <hr style="margin:20px 0;">
+
+        <div style="margin-bottom:12px;">
+          <label>
+            <input type="checkbox" id="consent_checkbox">
+            I am at least 18 years old and I voluntarily agree to participate in this study.
+          </label>
+        </div>
+
+        <div id="consent_error" class="error-box">
+          You must agree to the consent form before continuing.
+        </div>
+      </div>
+    `,
+    choices: ["Continue"],
+    on_load: () => {
+      const btn = document.querySelector("#jspsych-html-button-response-btngroup button");
+      btn.addEventListener("click", function(e) {
+        const checked = document.getElementById("consent_checkbox")?.checked;
+        const err = document.getElementById("consent_error");
+        if (!checked) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (err) err.style.display = "block";
+        }
+      }, true);
+    },
+    on_finish: () => {
+      jsPsych.data.addProperties({
+        consent_given: !!document.getElementById("consent_checkbox")?.checked,
+        consent_date: new Date().toISOString()
+      });
+    }
+  });
+
+  timeline.push({
+    type: jsPsychInstructions,
+    pages: [
+      `
+        <div class="page-card">
+          <h2>Thank you for participating!</h2>
+          <p>In this study, you will listen to a series of made-up Persian words and rate how Persian-like they sound.</p>
+          <p>Please use headphones if possible and complete the task in a quiet environment.</p>
+          <p>Click <b>Next</b> to continue.</p>
+        </div>
+      `,
+      `
+        <div class="page-card">
+          <h2>Introduction</h2>
+          <p>You will hear a series of made-up Persian words, one at a time. These words do not exist in Persian.</p>
+          <p>Your task is to rate each word based on how Persian-like it sounds: how much it sounds like a normal Persian word that you simply may not have heard before.</p>
+          <p>There are no right or wrong answers. We want your honest opinion.</p>
+        </div>
+      `,
+      `
+        <div class="page-card">
+          <h2>What you will do</h2>
+          <p>There is a practice task that helps you learn how to do the task before you move to the main task.</p>
+          <p>Focus on how the word sounds. You will rate each word from <b>1</b> to <b>5</b>:</p>
+          <p><b>5</b>: perfectly good, normal-sounding Persian word<br>
+             <b>1</b>: awful or impossible-sounding Persian word</p>
+          <p>After you rate the word, press <b>Next</b> to continue.</p>
+        </div>
+      `,
+      `
+        <div class="page-card">
+          <h2>Things to keep in mind</h2>
+          <p>Focus on how Persian-like each word is, not whether it actually exists.</p>
+          <p>We monitor responses to make sure you are attentive, so there may be simple attention checks along the way.</p>
+        </div>
+      `,
+      `
+        <div class="page-card" style="max-width:760px;">
+          <h2 style="margin:0 0 8px 0;">Sound Check</h2>
+          <p style="margin: 10px 0 8px 0; font-weight:600;">Listen to the word and choose the correct option:</p>
+          <audio id="sc_audio" controls preload="auto" style="width:100%; max-width:680px;">
+            <source src="audio/Baradar.wav" type="audio/wav">
+            Your browser does not support the audio element.
+          </audio>
+          <div role="radiogroup" aria-label="Sound check choices" style="display:grid; gap:10px; margin-top:12px;">
+            <label style="display:flex;align-items:center;gap:10px;"><input type="radio" name="soundcheck_answer" value="برا"> برا</label>
+            <label style="display:flex;align-items:center;gap:10px;"><input type="radio" name="soundcheck_answer" value="برادر"> برادر</label>
+            <label style="display:flex;align-items:center;gap:10px;"><input type="radio" name="soundcheck_answer" value="براد"> براد</label>
+            <label style="display:flex;align-items:center;gap:10px;"><input type="radio" name="soundcheck_answer" value="ادر"> ادر</label>
+          </div>
+          <div id="soundcheck_error" class="error-box">Please select one answer before continuing.</div>
+        </div>
+      `,
+      `
+        <style>
+          .leap-wrap{ max-width: 820px; margin: 0 auto; text-align: left; line-height: 1.35; }
+          .leap-row{ display: grid; grid-template-columns: 220px 1fr; gap: 10px; align-items: center; margin: 8px 0; }
+          .leap-input{ font-size: 16px; padding: 6px 8px; width: min(420px, 95%); box-sizing: border-box; }
+          .leap-input-small{ font-size: 16px; padding: 6px 8px; width: 140px; box-sizing: border-box; }
+          .leap-block{ border-top: 1px solid #ddd; padding-top: 14px; margin-top: 14px; }
+          .leap-table{ width: 100%; border-collapse: collapse; margin: 8px 0 12px 0; }
+          .leap-table th, .leap-table td{ border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+          .leap-table th{ background: #f7f7f7; font-weight: 600; }
+          .leap-radio{ display: inline-block; line-height: 1.7; }
+          .lp-row { margin: 14px 0; }
+          .lp-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 6px;
+            max-width: 520px;
+            margin-left: auto;
+            margin-right: auto;
+          }
+          .lp-label { font-weight: 600; }
+          .lp-slider { width: 100%; max-width: 520px; display: block; margin: 0 auto; }
+          .lp-slider {
+            width: 100%;
+            max-width: 520px;
+            display: block;
+            margin: 0 auto;
+            -webkit-appearance: auto !important;
+            appearance: auto !important;
+            accent-color: #2f6fed !important;
+            background: transparent !important;
+            height: auto !important;
+          }
+
+          .lp-scale {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #444;
+            margin-top: 8px;
+            line-height: 1.2;
+            max-width: 520px;
+            margin-left: auto;
+            margin-right: auto;
+          }
+          .lp-scale span { text-align: center; width: 20%; }
+          .ei-wrap { max-width: 520px; margin: 0 auto; }
+          .ei-row { margin: 12px 0; }
+          .ei-label { display: block; font-weight: 400; margin-bottom: 6px; }
+          .ei-input {
+            width: 100%; padding: 10px 12px; border: 1px solid #cfcfcf; border-radius: 8px; box-sizing: border-box; font-size: 14px;
+          }
+          .ei-radio-group { display: flex; gap: 22px; align-items: center; }
+          .ei-radio-item { display: flex; align-items: center; gap: 8px; }
+        </style>
+        <div class="page-card leap-wrap">
+          <h2>Language Background</h2>
+                              <div class="leap-row"><div>Age</div><div><input id="age" class="leap-input-small" type="number" min="1" max="120"></div></div>
+          <div class="leap-row">
+            <div>Gender</div>
+            <div class="leap-radio">
+              <label><input type="radio" name="gender" value="Male"> Male</label><br/>
+              <label><input type="radio" name="gender" value="Female"> Female</label><br/>
+              <label><input type="radio" name="gender" value="Non-binary"> Non-binary</label><br/>
+              <label><input type="radio" name="gender" value="Prefer not to say"> Prefer not to say</label>
+            </div>
+          </div>
+          <div class="leap-block">
+            <div>(1) Please list all the languages you speak:</div>
+            <table class="leap-table">
+              <tr><td>1</td><td><input id="dom_1" class="leap-input" type="text"></td></tr>
+              <tr><td>2</td><td><input id="dom_2" class="leap-input" type="text"></td></tr>
+              <tr><td>3</td><td><input id="dom_3" class="leap-input" type="text"></td></tr>
+              <tr><td>4</td><td><input id="dom_4" class="leap-input" type="text"></td></tr>
+              <tr><td>5</td><td><input id="dom_5" class="leap-input" type="text"></td></tr>
+            </table>
+          </div>
+          <div class="leap-block">
+            <div style="margin-bottom: 8px;">(2) Please rate your proficiency in Persian and English (1–5):</div>
+            <div class="lp-scale" aria-hidden="true" style="margin-bottom: 14px; margin-top: 0;">
+              <span><b>1</b><br>Less native</span>
+              <span><b>2</b><br>Intermediate</span>
+              <span><b>3</b><br>Proficient</span>
+              <span><b>4</b><br>Fluent</span>
+              <span><b>5</b><br>Native language</span>
+            </div>
+            <div class="lp-row"><div class="lp-header"><div class="lp-label">Persian</div><div class="lp-value">Selected: <span id="lp_persian_val">3.0</span></div></div><input class="lp-slider" type="range" id="lp_persian" min="1" max="5" step="0.01" value="3.0" oninput="document.getElementById('lp_persian_val').textContent = Number(this.value).toFixed(1);"></div>
+            <div class="lp-row"><div class="lp-header"><div class="lp-label">English</div><div class="lp-value">Selected: <span id="lp_english_val">3.0</span></div></div><input class="lp-slider" type="range" id="lp_english" min="1" max="5" step="0.01" value="3.0" oninput="document.getElementById('lp_english_val').textContent = Number(this.value).toFixed(1);"></div>
+          </div>
+          <div class="leap-block">
+            <div class="leap-row">
+              <div>(3) Highest education level</div>
+              <div class="leap-radio">
+                <label><input type="radio" name="edu_level" value="High School"> High School</label><br/>
+                <label><input type="radio" name="edu_level" value="Undergraduate"> Undergraduate</label><br/>
+                <label><input type="radio" name="edu_level" value="Masters"> Masters</label><br/>
+                <label><input type="radio" name="edu_level" value="PhD"> Ph.D.</label><br/>
+                <label><input type="radio" name="edu_level" value="Other"> Other</label>
+                <div style="margin-top:8px;"><input id="edu_other" class="leap-input" type="text" placeholder="If other, specify"></div>
+              </div>
+            </div>
+          </div>
+          <div class="leap-block">
+            <div class="ei-wrap">
+              <div class="ei-row">
+                <div class="ei-label">(4) Do you currently live in an English-speaking country?</div>
+                <div class="ei-radio-group" role="radiogroup" aria-label="Live in English-Speaking Country">
+                  <label class="ei-radio-item"><input type="radio" name="q4_live_english_country" value="Yes"> Yes</label>
+                  <label class="ei-radio-item"><input type="radio" name="q4_live_english_country" value="No"> No</label>
+                </div>
+              </div>
+              <div class="ei-row">
+                <label class="ei-label" for="q4_years_english_country">(5) Please enter the number of years that you have lived in an English-speaking country.</label>
+                <input class="ei-input" type="number" id="q4_years_english_country" min="0" max="120" step="0.5" placeholder="e.g., 3.5">
+              </div>
+              <div class="ei-row">
+                <label class="ei-label" for="q4_immigration_date">(6) If you are living in an English-speaking country, when did you immigrate?</label>
+                <input class="ei-input" type="date" id="q4_immigration_date">
+              </div>
+            </div>
+          </div>
+          <div id="participant_error" class="error-box">Please complete First Name, Age, Gender, and at least one language before continuing.</div>
+        </div>
+      `,
+      `
+        <style>
+          .vf-wrap{ max-width: 760px; margin: 0 auto; text-align: left; }
+          .vf-card{ border:1px solid #ddd; border-radius: 10px; padding:18px; margin-top:14px; }
+          .vf-countdown{ font-size: 22px !important; font-weight: 700; margin: 12px 0; }
+          .vf-status{ color:#444; margin-top:10px; }
+          .vf-btn{ padding: 10px 16px; border:1px solid #bbb; border-radius:8px; background:#f8f8f8; cursor:pointer; }
+          .vf-audio{ width:100%; margin-top:12px; display:none; }
+        </style>
+        <div class="page-card vf-wrap">
+          <h2>Verbal Fluency Task</h2>
+          <p>When you are ready, press <b>Start recording</b>.</p>
+          <p>You will have <b>60 minutes</b> to say out loud as many <b>vegetables in English</b> as you can.</p>
+          <p>Speak clearly. The countdown will start when recording begins and will stop automatically when the time is over.</p>
+          <p style="font-size:14px; color:#555;">If the recording button does not work, open this page through VS Code Live Server or another localhost/https server and allow microphone access.</p>
+          <div class="vf-card">
+            <button id="vf_record_btn" type="button" class="vf-btn">Start recording</button>
+            <div id="vf_countdown" class="vf-countdown">60:00 remaining</div>
+            <div id="vf_status" class="vf-status">Not recorded yet.</div>
+            <audio id="vf_playback" class="vf-audio" controls></audio>
+            <div id="vf_error" class="error-box">Please complete the 60-second recording before continuing.</div>
+          </div>
+          <p style="margin-top:16px;">After the recording is complete, click <b>Next</b> to continue.</p>
+        </div>
+      `
+    ],
+    show_clickable_nav: true,
+    allow_backward: true,
+    button_label_next: "Next",
+    button_label_previous: "Back",
+    on_load: () => {
+      const nextBtn = document.querySelector("#jspsych-instructions-next");
+      const prevBtn = document.querySelector("#jspsych-instructions-back");
+      if (!nextBtn) return;
+
+      const initCurrentPageFeatures = () => {
+        const container = document.querySelector(".jspsych-instructions");
+        const pageIndex = container ? Number(container.getAttribute("data-current-page")) : null;
+        if (pageIndex === 6) {
+          setupVerbalFluencyRecorder();
+          updateCountdownDisplay(verbalFluencyBlob ? 0 : VERBAL_FLUENCY_DURATION_SEC);
+        }
+      };
+
+      initCurrentPageFeatures();
+      bindAllFilledSliders(document);
+      nextBtn.addEventListener("click", () => setTimeout(() => { initCurrentPageFeatures(); bindAllFilledSliders(document); }, 50));
+      if (prevBtn) prevBtn.addEventListener("click", () => setTimeout(() => { initCurrentPageFeatures(); bindAllFilledSliders(document); }, 50));
+
+      nextBtn.addEventListener("click", (e) => {
+        const container = document.querySelector(".jspsych-instructions");
+        const pageIndex = container ? Number(container.getAttribute("data-current-page")) : null;
+
+        if (pageIndex === 4) {
+          const selected = getCheckedValue("soundcheck_answer");
+          const err = document.getElementById("soundcheck_error");
+          if (!selected) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (err) err.style.display = "block";
+            return;
+          } else if (err) {
+            err.style.display = "none";
+          }
+        }
+
+        if (pageIndex === 5) {
+          const age = getValue("age");
+          const gender = getCheckedValue("gender");
+          const languages = [getValue("dom_1"), getValue("dom_2"), getValue("dom_3"), getValue("dom_4"), getValue("dom_5")].filter(Boolean);
+          const err = document.getElementById("participant_error");
+
+          if (!age || !gender || languages.length === 0) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (err) err.style.display = "block";
+            return;
+          } else if (err) {
+            err.style.display = "none";
+          }
+        }
+
+        if (pageIndex === 6) {
+          const err = document.getElementById("vf_error");
+          if (!verbalFluencyBlob) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (err) err.style.display = "block";
+            return;
+          } else if (err) {
+            err.style.display = "none";
+          }
+        }
+      }, true);
+    },
+    on_finish: () => {
+      const consentName = (jsPsych.data.get().filter({trial_type: "html-button-response"}).last(1).values()[0]?.consent_name || "").trim();
+      const safeName = consentName.replace(/\s+/g, "_").replace(/[^a-zA-Z0-9_\-]/g, "");
+      participantName = safeName || ("participant_" + Date.now());
+
+      const participantInfo = {
+        consent_name: consentName,
+        age: getValue("age"),
+        gender: getCheckedValue("gender"),
+        languages_spoken: [getValue("dom_1"), getValue("dom_2"), getValue("dom_3"), getValue("dom_4"), getValue("dom_5")].filter(Boolean),
+        language_proficiency: {
+          persian: getValue("lp_persian"),
+          english: getValue("lp_english")
+        },
+        education_level: getCheckedValue("edu_level"),
+        education_other: getValue("edu_other"),
+        lives_in_english_country: getCheckedValue("q4_live_english_country"),
+        years_in_english_country: getValue("q4_years_english_country"),
+        immigration_date: getValue("q4_immigration_date"),
+        verbal_fluency_task: "For 60 minutes, say out loud as many vegetables in English as you can.",
+        verbal_fluency_recorded: !!verbalFluencyBlob,
+        verbal_fluency_duration_sec: verbalFluencyDurationSec
+      };
+
+      jsPsych.data.addProperties({
+        participant_name: participantName,
+        participant_info: participantInfo,
+        soundcheck_answer: getCheckedValue("soundcheck_answer")
+      });
+    }
+  });
+
+  timeline.push({
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div class="page-card" style="text-align:left;"><h2>Practice Test</h2>
+      <p>You will first complete a short practice block to get familiar with the task.</p>
+      <p>The slider starts in the middle. Move it to the left or right to give your rating.</p>
+      <p><b>5:</b> perfectly good, normal-sounding Persian word<br>
+      <b>1:</b> awful or impossible-sounding Persian word</p>
+      <p>Please use headphones if possible.</p></div>
+    `,
+    choices: ["Start practice"]
+  });
+
+  const practiceStimuli = [
+    { id: "practice_001", audio: "audio/practice_001.wav" },
+    { id: "practice_002", audio: "audio/practice_002.wav" },
+    { id: "practice_003", audio: "audio/practice_003.wav" },
+    { id: "practice_004", audio: "audio/practice_004.wav" },
+    { id: "practice_005", audio: "audio/practice_005.wav" },
+    { id: "practice_006", audio: "audio/practice_006.wav" },
+    { id: "practice_007", audio: "audio/practice_007.wav" }
+  ];
+
+  const mainStimuli = [
+    { id: "main_001", audio: "audio/main_001.wav" },
+    { id: "main_002", audio: "audio/main_002.wav" },
+    { id: "main_003", audio: "audio/main_003.wav" },
+    { id: "main_004", audio: "audio/main_004.wav" },
+    { id: "main_005", audio: "audio/main_005.wav" }
+  ];
+
+  function makeRatingTrial(s, phaseLabel) {
+    let player = null;
+    let durationMs = null;
+    let clearTimer = null;
+
+    return {
+      type: jsPsychAudioSliderResponse,
+      stimulus: s.audio,
+      min: 1,
+      max: 5,
+      slider_start: 3,
+      step: 1,
+      labels: ["1", "2", "3", "4", "5"],
+      response_allowed_while_playing: false,
+      require_movement: true,
+      button_label: "Next",
+      prompt: `
+        <div style="margin-top: 12px; margin-bottom: 10px;">
+          <button id="replay-btn" type="button">Replay 🔁</button>
+          <span id="replay-status" style="margin-left: 10px; font-size: 0.95em;"></span>
+        </div>
+        <p><b>How Persian-like does this word sound?</b></p>
+        ${phaseLabel === "practice" ? `<p><b>5:</b> perfectly good, normal-sounding Persian word<br><b>1:</b> awful or impossible-sounding Persian word</p>` : `<p>1 = impossible, 5 = perfectly normal</p>`}
+      `,
+      on_load: () => {
+        const replayBtn = document.getElementById("replay-btn");
+        const statusEl = document.getElementById("replay-status");
+
+        const setStatus = (txt) => {
+          if (statusEl) statusEl.textContent = txt || "";
+        };
+
+        jsPsych.pluginAPI.getAudioPlayer(s.audio).then((p) => {
+          player = p;
+          player.addEventListener("ended", () => {
+            if (clearTimer) clearTimeout(clearTimer);
+            setStatus("");
+          });
+        });
+
+        const metaAudio = new Audio(s.audio);
+        metaAudio.addEventListener("loadedmetadata", () => {
+          if (isFinite(metaAudio.duration)) {
+            durationMs = Math.max(0, Math.round(metaAudio.duration * 1000));
+          }
+        });
+        metaAudio.load();
+
+        replayBtn.addEventListener("click", () => {
+          if (!player) return;
+          if (clearTimer) clearTimeout(clearTimer);
+          setStatus("Playing...");
+
+          try {
+            player.stop();
+            player.play();
+          } catch (e) {
+            console.warn("Replay failed:", e);
+            setStatus("");
+            return;
+          }
+
+          if (durationMs != null) {
+            clearTimer = setTimeout(() => setStatus(""), durationMs + 150);
+          }
+        });
+
+        setTimeout(() => {
+          const slider = document.querySelector('input[type="range"]');
+          if (slider) {
+            slider.min = "1";
+            slider.max = "5";
+            slider.step = "0.01";
+            slider.value = 3;
+            bindFilledSlider(slider);
+          }
+        }, 0);
+      },
+      data: {
+        task: "rating",
+        phase: phaseLabel,
+        trial_id: s.id,
+        audio_file: s.audio
+      }
+    };
+  }
+
+  practiceStimuli.forEach((s) => timeline.push(makeRatingTrial(s, "practice")));
+
+  timeline.push({
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div class="page-card" style="text-align:left;"><h2>Main task</h2>
+      <p>Practice is finished. Press the button below to start the main task.</p></div>
+    `,
+    choices: ["Start main task"]
+  });
+
+  jsPsych.randomization.shuffle(mainStimuli).forEach((s) => {
+    timeline.push(makeRatingTrial(s, "main"));
+  });
+
+  timeline.push({
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div class="page-card" style="text-align:left;"><h2>Finished</h2>
+      <p>Thank you! You have completed the task.</p>
+      <p>Your results file will download automatically.</p></div>
+    `,
+    choices: ["Finish"]
+  });
+
+  jsPsych.run(timeline);
+</script>
+</html>
